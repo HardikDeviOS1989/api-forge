@@ -1,0 +1,2454 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Forge — Multi-Project API Client</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #18181b; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+        .json-key { color: #38bdf8; }
+        .json-string { color: #4ade80; }
+        .json-number { color: #fbbf24; }
+        .json-boolean { color: #f472b6; }
+        .json-null { color: #94a3b8; }
+
+        .json-tree-row {
+            display: flex;
+            align-items: flex-start;
+            line-height: 1.55;
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+        .json-tree-row:hover {
+            background-color: rgba(255, 255, 255, 0.04);
+        }
+        .json-line-num {
+            display: inline-block;
+            width: 2.5rem;
+            min-width: 2.5rem;
+            text-align: right;
+            padding-right: 0.65rem;
+            color: #52525b;
+            user-select: none;
+            font-size: 11px;
+        }
+        .json-fold-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            min-width: 16px;
+            height: 18px;
+            margin-right: 4px;
+            color: #a1a1aa;
+            border-radius: 3px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .json-fold-btn:hover {
+            background-color: #27272a;
+            color: #ffffff;
+        }
+        .json-fold-spacer {
+            display: inline-block;
+            width: 20px;
+            min-width: 20px;
+        }
+        mark.json-highlight {
+            background-color: #f59e0b;
+            color: #09090b;
+            border-radius: 2px;
+            padding: 0 2px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-orange-500/30 selection:text-orange-200 overflow-x-hidden">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-zinc-900/95 backdrop-blur border-b border-zinc-800 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+            <button id="mobile-sidebar-toggle" class="lg:hidden p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300" title="Toggle Project APIs">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-tight">API Forge</h1>
+                <p class="text-[11px] text-zinc-400 hidden sm:block">Multi-Project API Collection &amp; Tester</p>
+            </div>
+        </div>
+
+        <!-- Environment Selector & Variables Manager -->
+        <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="text-xs text-zinc-400 hidden md:inline">Env:</span>
+                <select id="env-select" class="bg-transparent text-xs font-medium text-zinc-200 focus:outline-none cursor-pointer pr-1"></select>
+                <span id="env-baseurl-badge" class="hidden sm:inline-block text-[11px] font-mono text-orange-400 bg-orange-500/10 border border-orange-500/20 px-2 py-0.5 rounded max-w-[200px] truncate" title="Active {{baseUrl}}"></span>
+            </div>
+            <button id="open-env-modal-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition" title="Configure Environment Variables">
+                <svg class="w-3.5 h-3.5 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <span>Variables</span>
+            </button>
+            <button id="new-request-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>New Request</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Layout -->
+    <div class="flex flex-col lg:flex-row min-h-[calc(100vh-57px)] relative">
+
+        <!-- Left Sidebar: Multi-Project API Collections -->
+        <aside id="sidebar" class="hidden lg:flex flex-col w-full lg:w-80 xl:w-96 bg-zinc-900 border-b lg:border-b-0 lg:border-r border-zinc-800 shrink-0 z-20">
+            <!-- Project Selector & Import Header -->
+            <div class="p-3 border-b border-zinc-800 space-y-2.5 bg-zinc-900/80">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Projects &amp; API List</span>
+                    <div class="flex items-center gap-1">
+                        <button id="open-import-modal-btn" class="px-2 py-1 rounded-md bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 text-[11px] font-medium flex items-center gap-1 transition" title="Import Postman, OpenAPI, or JSON Project">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            <span>Import Project</span>
+                        </button>
+                        <button id="export-project-btn" class="p-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition" title="Export Active Project JSON">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Active Project Dropdown + New/Delete Project -->
+                <div class="flex items-center gap-1.5">
+                    <div class="relative flex-1">
+                        <select id="project-select" class="w-full bg-zinc-950 border border-zinc-700/80 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-orange-500 cursor-pointer"></select>
+                    </div>
+                    <button id="new-project-btn" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 transition" title="Create New Project">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+                    </button>
+                    <button id="delete-project-btn" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/60 border border-zinc-700 hover:border-rose-800 text-zinc-400 hover:text-rose-400 transition" title="Delete Active Project">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                </div>
+
+                <!-- Search + View Mode Switcher -->
+                <div class="flex items-center gap-1.5">
+                    <div class="relative flex-1">
+                        <svg class="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input id="collection-search" type="text" placeholder="Search APIs across projects..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-orange-500">
+                    </div>
+                    <div class="flex bg-zinc-950 border border-zinc-800 rounded-lg p-0.5 text-[10px]">
+                        <button id="view-all-projects-btn" class="px-2 py-1 rounded bg-zinc-800 text-white font-medium" title="All Projects Tree">All</button>
+                        <button id="view-unified-btn" class="px-2 py-1 rounded text-zinc-400 hover:text-zinc-200 font-medium" title="Unified API List in Active Project">Unified</button>
+                        <button id="view-grouped-btn" class="px-2 py-1 rounded text-zinc-400 hover:text-zinc-200 font-medium" title="Grouped by Folder">Folders</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project API List Container -->
+            <div id="collection-list" class="flex-1 overflow-y-auto p-2 space-y-1.5 max-h-[55vh] lg:max-h-[calc(100vh-225px)]"></div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-2.5 border-t border-zinc-800 bg-zinc-950/60 flex items-center justify-between text-[11px] text-zinc-400">
+                <span id="project-api-count">0 APIs</span>
+                <button id="reset-demo-btn" class="text-zinc-500 hover:text-orange-400 transition underline">Reset Demo Projects</button>
+            </div>
+        </aside>
+
+        <!-- Center & Right: Request Builder + Response Viewer -->
+        <main class="flex-1 flex flex-col min-w-0 bg-zinc-950">
+
+            <!-- Request URL Bar Section -->
+            <section class="p-3 sm:p-4 border-b border-zinc-800 bg-zinc-900/40 space-y-2">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="active-project-pill" class="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-zinc-300 text-[11px] font-medium truncate"></span>
+                        <span id="active-endpoint-badge" class="hidden px-2 py-0.5 rounded bg-orange-500/15 text-orange-400 border border-orange-500/30 text-[11px] font-medium truncate"></span>
+                    </div>
+                    <button id="quick-env-link" class="text-[11px] text-zinc-400 hover:text-orange-400 transition shrink-0">Edit Env Variables</button>
+                </div>
+
+                <!-- Method + URL + Send + Save -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div class="flex flex-1 items-center bg-zinc-900 border border-zinc-700/80 rounded-xl focus-within:border-orange-500 transition overflow-hidden">
+                        <select id="http-method" class="bg-zinc-900 font-mono text-xs sm:text-sm font-bold px-3 py-2.5 focus:outline-none cursor-pointer border-r border-zinc-800 text-emerald-400">
+                            <option value="GET" class="text-emerald-400">GET</option>
+                            <option value="POST" class="text-amber-400">POST</option>
+                            <option value="PUT" class="text-sky-400">PUT</option>
+                            <option value="PATCH" class="text-purple-400">PATCH</option>
+                            <option value="DELETE" class="text-rose-400">DELETE</option>
+                        </select>
+                        <input id="request-url" type="text" placeholder="Enter URL or {{baseUrl}}/endpoint" class="w-full bg-transparent px-3 py-2.5 font-mono text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none">
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button id="send-btn" class="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 active:scale-[0.99] text-white font-semibold text-xs sm:text-sm shadow-lg shadow-orange-600/20 flex items-center justify-center gap-2 transition cursor-pointer">
+                            <span id="send-btn-text">Send</span>
+                            <svg id="send-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                            <svg id="send-spinner" class="w-4 h-4 animate-spin hidden" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                        </button>
+                        <button id="save-modal-open-btn" class="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition cursor-pointer" title="Save to Project">
+                            <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                            <span>Save</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Resolved URL Preview -->
+                <div class="flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 overflow-x-auto whitespace-nowrap">
+                    <span class="text-zinc-400 font-sans font-medium">Resolved URL:</span>
+                    <span id="resolved-url-preview" class="text-zinc-300"></span>
+                </div>
+            </section>
+
+            <!-- Split Pane: Request Configuration (Top/Left) & Response Output (Bottom/Right) -->
+            <div class="flex-1 grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-zinc-800">
+
+                <!-- Request Config Panel -->
+                <div class="xl:col-span-5 flex flex-col bg-zinc-950">
+                    <!-- Request Tabs -->
+                    <div class="flex items-center border-b border-zinc-800 px-3 pt-2 gap-1 overflow-x-auto">
+                        <button data-req-tab="params" class="req-tab-btn px-3 py-2 text-xs font-medium border-b-2 border-orange-500 text-white whitespace-nowrap">
+                            Params <span id="params-count" class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-400"></span>
+                        </button>
+                        <button data-req-tab="auth" class="req-tab-btn px-3 py-2 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap">
+                            Auth
+                        </button>
+                        <button data-req-tab="headers" class="req-tab-btn px-3 py-2 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap">
+                            Headers <span id="headers-count" class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-400"></span>
+                        </button>
+                        <button data-req-tab="body" class="req-tab-btn px-3 py-2 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap">
+                            Body
+                        </button>
+                    </div>
+
+                    <!-- Request Tab Contents -->
+                    <div class="p-3 sm:p-4 flex-1 overflow-y-auto max-h-[420px] xl:max-h-[calc(100vh-225px)]">
+                        <!-- Params Tab -->
+                        <div id="tab-params" class="req-tab-panel space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-zinc-400">Query Parameters</span>
+                                <button id="add-param-btn" class="text-xs text-orange-400 hover:text-orange-300 font-medium flex items-center gap-1">+ Add Param</button>
+                            </div>
+                            <div id="params-list" class="space-y-2"></div>
+                        </div>
+
+                        <!-- Auth Tab -->
+                        <div id="tab-auth" class="req-tab-panel hidden space-y-4">
+                            <div>
+                                <label class="block text-xs font-medium text-zinc-400 mb-1.5">Authorization Type</label>
+                                <select id="auth-type" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-orange-500">
+                                    <option value="none">No Auth</option>
+                                    <option value="bearer">Bearer Token</option>
+                                    <option value="basic">Basic Auth</option>
+                                </select>
+                            </div>
+                            <div id="auth-bearer-fields" class="hidden space-y-2">
+                                <label class="block text-xs font-medium text-zinc-400">Token ({{token}} supported)</label>
+                                <input id="auth-bearer-token" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 font-mono text-xs text-zinc-200 focus:outline-none focus:border-orange-500">
+                            </div>
+                            <div id="auth-basic-fields" class="hidden space-y-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-zinc-400 mb-1">Username</label>
+                                    <input id="auth-basic-user" type="text" placeholder="admin" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-orange-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-zinc-400 mb-1">Password</label>
+                                    <input id="auth-basic-pass" type="password" placeholder="••••••••" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-orange-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Headers Tab -->
+                        <div id="tab-headers" class="req-tab-panel hidden space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-zinc-400">HTTP Headers</span>
+                                <button id="add-header-btn" class="text-xs text-orange-400 hover:text-orange-300 font-medium flex items-center gap-1">+ Add Header</button>
+                            </div>
+                            <div id="headers-list" class="space-y-2"></div>
+                        </div>
+
+                        <!-- Body Tab -->
+                        <div id="tab-body" class="req-tab-panel hidden space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-3 text-xs">
+                                    <label class="flex items-center gap-1.5 cursor-pointer text-zinc-300">
+                                        <input type="radio" name="body-mode" value="none" checked class="accent-orange-500"> none
+                                    </label>
+                                    <label class="flex items-center gap-1.5 cursor-pointer text-zinc-300">
+                                        <input type="radio" name="body-mode" value="json" class="accent-orange-500"> raw (JSON)
+                                    </label>
+                                </div>
+                                <button id="format-json-btn" class="text-xs text-orange-400 hover:text-orange-300 font-medium hidden">Beautify JSON</button>
+                            </div>
+                            <div id="body-none-msg" class="py-8 text-center text-xs text-zinc-500 border border-dashed border-zinc-800 rounded-xl">
+                                This request does not have a body. Select <span class="text-zinc-300 font-medium">raw (JSON)</span> to send a payload.
+                            </div>
+                            <div id="body-editor-wrap" class="hidden space-y-1.5">
+                                <textarea id="request-body-json" rows="10" placeholder='{\n  "title": "New API Item",\n  "status": "active"\n}' class="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-3 font-mono text-xs text-zinc-200 focus:outline-none focus:border-orange-500 leading-relaxed"></textarea>
+                                <p id="json-syntax-status" class="text-[11px] text-zinc-500"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Response Viewer Panel -->
+                <div class="xl:col-span-7 flex flex-col bg-zinc-950">
+                    <!-- Response Header & Metrics -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3 sm:px-4 pt-2">
+                        <div class="flex items-center gap-1">
+                            <button data-res-tab="body" class="res-tab-btn px-3 py-2 text-xs font-medium border-b-2 border-orange-500 text-white">Response Body</button>
+                            <button data-res-tab="headers" class="res-tab-btn px-3 py-2 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200">
+                                Headers <span id="res-headers-count" class="ml-1 text-[10px] text-zinc-400"></span>
+                            </button>
+                        </div>
+
+                        <div id="response-metrics" class="hidden flex items-center gap-2 sm:gap-3 py-1 text-xs">
+                            <span id="res-status-badge" class="px-2 py-0.5 rounded font-semibold"></span>
+                            <span class="text-zinc-400">Time: <strong id="res-time-badge" class="text-emerald-400 font-mono"></strong></span>
+                            <span class="text-zinc-400">Size: <strong id="res-size-badge" class="text-emerald-400 font-mono"></strong></span>
+                            <button id="copy-res-btn" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition" title="Copy Response">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Response Content Area -->
+                    <div class="p-3 sm:p-4 flex-1 flex flex-col min-h-[300px] xl:max-h-[calc(100vh-225px)] overflow-hidden">
+                        <!-- Empty State -->
+                        <div id="res-empty-state" class="flex-1 flex flex-col items-center justify-center text-center p-6 border border-dashed border-zinc-800/80 rounded-2xl">
+                            <div class="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3 text-zinc-500">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            </div>
+                            <p class="text-sm font-medium text-zinc-300">Click Send to inspect the response</p>
+                            <p class="text-xs text-zinc-500 mt-1 max-w-sm">Pick any API from your project list on the left or enter a URL above and run a test.</p>
+                        </div>
+
+                        <!-- Error State -->
+                        <div id="res-error-state" class="hidden flex-1 flex flex-col items-center justify-center text-center p-6 bg-rose-950/20 border border-rose-900/40 rounded-2xl">
+                            <p class="text-sm font-semibold text-rose-400">Request Failed</p>
+                            <p id="res-error-msg" class="text-xs text-zinc-300 mt-1.5 max-w-md font-mono"></p>
+                            <p class="text-[11px] text-zinc-400 mt-3 max-w-md">Tip: If testing a local server (e.g. localhost:3000), make sure CORS is enabled on your backend.</p>
+                        </div>
+
+                        <!-- Body Output with JSON Search + Collapse/Expand Controls -->
+                        <div id="res-body-view" class="hidden flex-1 flex flex-col min-h-0 space-y-2">
+                            <!-- JSON Toolbar (Visible when response is valid JSON) -->
+                            <div id="res-json-toolbar" class="hidden flex flex-wrap items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5">
+                                <div class="relative flex-1 min-w-[180px]">
+                                    <svg class="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                    <input id="res-json-search" type="text" placeholder="Search JSON keys or values..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-8 pr-16 py-1 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-orange-500">
+                                    <span id="res-json-match-count" class="hidden absolute right-2 top-1.5 text-[10px] font-mono text-amber-400 bg-amber-500/10 px-1.5 py-0.2 rounded">0</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button id="json-collapse-all-btn" class="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-300 font-medium transition" title="Collapse All Objects and Arrays">Collapse All</button>
+                                    <button id="json-expand-all-btn" class="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-300 font-medium transition" title="Expand All Objects and Arrays">Expand All</button>
+                                </div>
+                            </div>
+
+                            <!-- Interactive Collapsible JSON Tree Output -->
+                            <div class="flex-1 overflow-auto bg-zinc-900/90 border border-zinc-800 rounded-xl p-2 font-mono text-xs">
+                                <div id="res-code-output" class="min-w-max"></div>
+                            </div>
+                        </div>
+
+                        <!-- Response Headers Output -->
+                        <div id="res-headers-view" class="hidden flex-1 overflow-auto bg-zinc-900/90 border border-zinc-800 rounded-xl p-3">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="border-b border-zinc-800 text-zinc-400">
+                                        <th class="py-2 px-3 font-medium w-1/3">Header</th>
+                                        <th class="py-2 px-3 font-medium">Value</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="res-headers-tbody" class="divide-y divide-zinc-800/60 font-mono"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal 1: Save Endpoint to Project -->
+    <div id="save-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold text-white">Save API to Project</h3>
+                <button id="save-modal-close" class="text-zinc-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Select Project</label>
+                    <select id="save-target-project" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-orange-500"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">API Name</label>
+                    <input id="save-ep-name" type="text" placeholder="e.g., Get User Profile" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-orange-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Folder / Module</label>
+                    <input id="save-ep-folder" type="text" placeholder="e.g., Users, Auth, Orders" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-orange-500">
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button id="save-modal-cancel" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300">Cancel</button>
+                <button id="save-modal-confirm" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white">Save API</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Import Project Modal -->
+    <div id="import-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-semibold text-white">પ્રોજેક્ટ API કલેક્શન ઇમ્પોર્ટ કરો</h3>
+                    <p class="text-xs text-zinc-400 mt-0.5">Postman Collection v2.1, OpenAPI / Swagger JSON, અથવા API Forge JSON સપોર્ટેડ</p>
+                </div>
+                <button id="import-modal-close" class="text-zinc-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">પ્રોજેક્ટનું નામ (વૈકલ્પિક — ફાઇલમાંથી ઓટો-ડિટેક્ટ થશે)</label>
+                    <input id="import-project-name" type="text" placeholder="દા.ત., મારો બેકએન્ડ પ્રોજેક્ટ" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-orange-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">JSON ફાઇલ અપલોડ કરો</label>
+                    <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-zinc-700 hover:border-orange-500 bg-zinc-950/60 cursor-pointer text-xs text-zinc-300 transition">
+                        <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                        <span id="import-file-label">.json ફાઇલ પસંદ કરો (Postman / Swagger / API Forge)</span>
+                        <input id="import-file-input" type="file" accept=".json,application/json" class="hidden">
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">અથવા કલેક્શન JSON સીધું પેસ્ટ કરો</label>
+                    <textarea id="import-json-textarea" rows="6" placeholder='અહીં Postman Collection JSON અથવા Swagger JSON પેસ્ટ કરો...' class="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 font-mono text-xs text-zinc-200 focus:outline-none focus:border-orange-500"></textarea>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button id="import-modal-cancel" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300">રદ કરો</button>
+                <button id="import-modal-confirm" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white">પ્રોજેક્ટ ઇમ્પોર્ટ કરો</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Environment Variables Manager -->
+    <div id="env-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-semibold text-white">એન્વાયરમેન્ટ વેરીએબલ્સ</h3>
+                    <p class="text-xs text-zinc-400 mt-0.5">દરેક એન્વાયરમેન્ટ માટે <code class="text-orange-400">{{baseUrl}}</code>, <code class="text-orange-400">{{token}}</code>, અથવા કોઈપણ કસ્ટમ વેરીએબલ સેટ કરો.</p>
+                </div>
+                <button id="env-modal-close" class="text-zinc-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 bg-zinc-950 p-2.5 rounded-xl border border-zinc-800">
+                <span class="text-xs text-zinc-400">એન્વાયરમેન્ટ:</span>
+                <select id="env-modal-select" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-orange-500"></select>
+                <button id="env-add-new-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200">+ નવું Env</button>
+                <button id="env-delete-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/70 text-xs text-rose-400 ml-auto">Env ડિલીટ કરો</button>
+            </div>
+
+            <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                <div class="grid grid-cols-12 gap-2 text-[11px] font-semibold text-zinc-400 px-1">
+                    <div class="col-span-4">વેરીએબલ કી (Key)</div>
+                    <div class="col-span-7">વેલ્યુ (દા.ત. http://localhost:5000/api)</div>
+                    <div class="col-span-1 text-center">ડિલીટ</div>
+                </div>
+                <div id="env-vars-list" class="space-y-2"></div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-zinc-800">
+                <button id="env-add-var-btn" class="text-xs text-orange-400 hover:text-orange-300 font-medium">+ નવી વેરીએબલ રો ઉમેરો</button>
+                <div class="flex items-center gap-2">
+                    <button id="env-modal-done" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white">સેવ અને લાગુ કરો</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Dialog Prompt Modal (Replaces window.prompt) -->
+    <div id="prompt-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+            <h3 id="prompt-modal-title" class="text-sm font-semibold text-white">નામ દાખલ કરો</h3>
+            <input id="prompt-modal-input" type="text" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-orange-500">
+            <div class="flex justify-end gap-2">
+                <button id="prompt-modal-cancel" class="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300">રદ કરો</button>
+                <button id="prompt-modal-ok" class="px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white">બનાવો</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Import Project Modal -->
+    <div id="import-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-semibold text-white">Import Project API Collection</h3>
+                    <p class="text-xs text-zinc-400 mt-0.5">Supports Postman Collection v2.1, OpenAPI / Swagger JSON, or API Forge JSON</p>
+                </div>
+                <button id="import-modal-close" class="text-zinc-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Project Name (Optional — auto-detected from file)</label>
+                    <input id="import-project-name" type="text" placeholder="e.g., My Backend Project" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-orange-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Upload JSON File</label>
+                    <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-zinc-700 hover:border-orange-500 bg-zinc-950/60 cursor-pointer text-xs text-zinc-300 transition">
+                        <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                        <span id="import-file-label">Choose .json file (Postman / Swagger / API Forge)</span>
+                        <input id="import-file-input" type="file" accept=".json,application/json" class="hidden">
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Or Paste Collection JSON Directly</label>
+                    <textarea id="import-json-textarea" rows="6" placeholder='Paste Postman Collection JSON or Swagger JSON here...' class="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 font-mono text-xs text-zinc-200 focus:outline-none focus:border-orange-500"></textarea>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button id="import-modal-cancel" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300">Cancel</button>
+                <button id="import-modal-confirm" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white">Import Project</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Environment Variables Manager -->
+    <div id="env-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-semibold text-white">Environment Variables</h3>
+                    <p class="text-xs text-zinc-400 mt-0.5">Declare <code class="text-orange-400">{{baseUrl}}</code>, <code class="text-orange-400">{{token}}</code>, or any custom variable for your environments.</p>
+                </div>
+                <button id="env-modal-close" class="text-zinc-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 bg-zinc-950 p-2.5 rounded-xl border border-zinc-800">
+                <span class="text-xs text-zinc-400">Editing Environment:</span>
+                <select id="env-modal-select" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white focus:outline-none focus:border-orange-500"></select>
+                <button id="env-add-new-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200">+ New Env</button>
+                <button id="env-delete-btn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/70 text-xs text-rose-400 ml-auto">Delete Env</button>
+            </div>
+
+            <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                <div class="grid grid-cols-12 gap-2 text-[11px] font-semibold text-zinc-400 px-1">
+                    <div class="col-span-4">Variable Key</div>
+                    <div class="col-span-7">Value (e.g. http://localhost:5000/api)</div>
+                    <div class="col-span-1 text-center">Del</div>
+                </div>
+                <div id="env-vars-list" class="space-y-2"></div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-zinc-800">
+                <button id="env-add-var-btn" class="text-xs text-orange-400 hover:text-orange-300 font-medium">+ Add Variable Row</button>
+                <div class="flex items-center gap-2">
+                    <button id="env-modal-done" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white">Save &amp; Apply</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Dialog Prompt Modal (Replaces window.prompt) -->
+    <div id="prompt-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+            <h3 id="prompt-modal-title" class="text-sm font-semibold text-white">Enter Name</h3>
+            <input id="prompt-modal-input" type="text" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-orange-500">
+            <div class="flex justify-end gap-2">
+                <button id="prompt-modal-cancel" class="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300">Cancel</button>
+                <button id="prompt-modal-ok" class="px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        /**
+         * API Forge — Multi-Project API Client & Interactive Collapsible JSON Viewer
+         */
+
+        const STORAGE_KEY_PROJECTS = 'api_forge_projects_v3';
+        const STORAGE_KEY_ENVS = 'api_forge_envs_v3';
+
+        const DEFAULT_ENVIRONMENTS = [
+            {
+                id: 'env-demo',
+                name: 'Demo Public API',
+                vars: [
+                    { key: 'baseUrl', value: 'https://jsonplaceholder.typicode.com' },
+                    { key: 'token', value: 'demo-jwt-token-12345' }
+                ]
+            },
+            {
+                id: 'env-local',
+                name: 'Local Development',
+                vars: [
+                    { key: 'baseUrl', value: 'http://localhost:5000/api' },
+                    { key: 'token', value: 'local-dev-token' }
+                ]
+            },
+            {
+                id: 'env-prod',
+                name: 'Production Server',
+                vars: [
+                    { key: 'baseUrl', value: 'https://api.example.com/v1' },
+                    { key: 'token', value: '' }
+                ]
+            }
+        ];
+
+        const DEFAULT_PROJECTS = [
+            {
+                id: 'proj-sample-backend',
+                name: 'Core Backend Service',
+                endpoints: [
+                    {
+                        id: 'ep-1',
+                        folder: 'Users',
+                        name: 'Get All Users',
+                        method: 'GET',
+                        url: '{{baseUrl}}/users',
+                        params: [],
+                        headers: [{ key: 'Accept', value: 'application/json', enabled: true }],
+                        auth: { type: 'none', bearer: '', user: '', pass: '' },
+                        bodyMode: 'none',
+                        body: ''
+                    },
+                    {
+                        id: 'ep-2',
+                        folder: 'Users',
+                        name: 'Get Single User by ID',
+                        method: 'GET',
+                        url: '{{baseUrl}}/users/1',
+                        params: [],
+                        headers: [{ key: 'Accept', value: 'application/json', enabled: true }],
+                        auth: { type: 'none', bearer: '', user: '', pass: '' },
+                        bodyMode: 'none',
+                        body: ''
+                    },
+                    {
+                        id: 'ep-3',
+                        folder: 'Posts',
+                        name: 'Filter Posts by User',
+                        method: 'GET',
+                        url: '{{baseUrl}}/posts?userId=1',
+                        params: [{ key: 'userId', value: '1', enabled: true }],
+                        headers: [],
+                        auth: { type: 'none', bearer: '', user: '', pass: '' },
+                        bodyMode: 'none',
+                        body: ''
+                    },
+                    {
+                        id: 'ep-4',
+                        folder: 'Posts',
+                        name: 'Create New Post',
+                        method: 'POST',
+                        url: '{{baseUrl}}/posts',
+                        params: [],
+                        headers: [{ key: 'Content-Type', value: 'application/json', enabled: true }],
+                        auth: { type: 'bearer', bearer: '{{token}}', user: '', pass: '' },
+                        bodyMode: 'json',
+                        body: JSON.stringify({
+                            title: 'API Forge Test Post',
+                            body: 'Testing POST endpoint directly from my project collection.',
+                            userId: 1
+                        }, null, 2)
+                    },
+                    {
+                        id: 'ep-5',
+                        folder: 'Posts',
+                        name: 'Update Post (PUT)',
+                        method: 'PUT',
+                        url: '{{baseUrl}}/posts/1',
+                        params: [],
+                        headers: [{ key: 'Content-Type', value: 'application/json', enabled: true }],
+                        auth: { type: 'none', bearer: '', user: '', pass: '' },
+                        bodyMode: 'json',
+                        body: JSON.stringify({
+                            id: 1,
+                            title: 'Updated Title',
+                            body: 'Updated body payload',
+                            userId: 1
+                        }, null, 2)
+                    }
+                ]
+            },
+            {
+                id: 'proj-ecommerce',
+                name: 'E-Commerce Store API',
+                endpoints: [
+                    {
+                        id: 'ep-ec-1',
+                        folder: 'Catalog',
+                        name: 'List All Todos / Tasks',
+                        method: 'GET',
+                        url: '{{baseUrl}}/todos',
+                        params: [{ key: '_limit', value: '10', enabled: true }],
+                        headers: [{ key: 'Accept', value: 'application/json', enabled: true }],
+                        auth: { type: 'none', bearer: '', user: '', pass: '' },
+                        bodyMode: 'none',
+                        body: ''
+                    },
+                    {
+                        id: 'ep-ec-2',
+                        folder: 'Comments',
+                        name: 'Get Post Comments',
+                        method: 'GET',
+                        url: '{{baseUrl}}/comments?postId=1',
+                        params: [{ key: 'postId', value: '1', enabled: true }],
+                        headers: [],
+                        auth: { type: 'none', bearer: '', user: '', pass: '' },
+                        bodyMode: 'none',
+                        body: ''
+                    }
+                ]
+            }
+        ];
+
+        // Application State
+        let state = {
+            projects: [],
+            activeProjectId: '',
+            expandedProjectIds: new Set(['proj-sample-backend', 'proj-ecommerce']),
+            expandedFolderKeys: new Set(),
+            environments: [],
+            activeEnvId: 'env-demo',
+            sidebarViewMode: 'all-projects', // 'all-projects' | 'unified' | 'grouped'
+            activeEndpointId: null,
+            lastResponseText: '',
+            lastParsedJson: null,
+            isJsonResponse: false,
+            collapsedPaths: new Set(),
+            jsonSearchQuery: '',
+            isSyncingUrl: false
+        };
+
+        // DOM References
+        const els = {
+            sidebar: document.getElementById('sidebar'),
+            mobileSidebarToggle: document.getElementById('mobile-sidebar-toggle'),
+            projectSelect: document.getElementById('project-select'),
+            newProjectBtn: document.getElementById('new-project-btn'),
+            deleteProjectBtn: document.getElementById('delete-project-btn'),
+            collectionList: document.getElementById('collection-list'),
+            collectionSearch: document.getElementById('collection-search'),
+            viewAllProjectsBtn: document.getElementById('view-all-projects-btn'),
+            viewUnifiedBtn: document.getElementById('view-unified-btn'),
+            viewGroupedBtn: document.getElementById('view-grouped-btn'),
+            projectApiCount: document.getElementById('project-api-count'),
+            resetDemoBtn: document.getElementById('reset-demo-btn'),
+            exportProjectBtn: document.getElementById('export-project-btn'),
+            openImportModalBtn: document.getElementById('open-import-modal-btn'),
+
+            envSelect: document.getElementById('env-select'),
+            envBaseUrlBadge: document.getElementById('env-baseurl-badge'),
+            openEnvModalBtn: document.getElementById('open-env-modal-btn'),
+            quickEnvLink: document.getElementById('quick-env-link'),
+            newRequestBtn: document.getElementById('new-request-btn'),
+
+            activeProjectPill: document.getElementById('active-project-pill'),
+            activeEndpointBadge: document.getElementById('active-endpoint-badge'),
+            httpMethod: document.getElementById('http-method'),
+            requestUrl: document.getElementById('request-url'),
+            resolvedUrlPreview: document.getElementById('resolved-url-preview'),
+            sendBtn: document.getElementById('send-btn'),
+            sendBtnText: document.getElementById('send-btn-text'),
+            sendIcon: document.getElementById('send-icon'),
+            sendSpinner: document.getElementById('send-spinner'),
+
+            paramsList: document.getElementById('params-list'),
+            addParamBtn: document.getElementById('add-param-btn'),
+            paramsCount: document.getElementById('params-count'),
+            headersList: document.getElementById('headers-list'),
+            addHeaderBtn: document.getElementById('add-header-btn'),
+            headersCount: document.getElementById('headers-count'),
+
+            authType: document.getElementById('auth-type'),
+            authBearerFields: document.getElementById('auth-bearer-fields'),
+            authBearerToken: document.getElementById('auth-bearer-token'),
+            authBasicFields: document.getElementById('auth-basic-fields'),
+            authBasicUser: document.getElementById('auth-basic-user'),
+            authBasicPass: document.getElementById('auth-basic-pass'),
+
+            bodyNoneMsg: document.getElementById('body-none-msg'),
+            bodyEditorWrap: document.getElementById('body-editor-wrap'),
+            requestBodyJson: document.getElementById('request-body-json'),
+            formatJsonBtn: document.getElementById('format-json-btn'),
+            jsonSyntaxStatus: document.getElementById('json-syntax-status'),
+
+            responseMetrics: document.getElementById('response-metrics'),
+            resStatusBadge: document.getElementById('res-status-badge'),
+            resTimeBadge: document.getElementById('res-time-badge'),
+            resSizeBadge: document.getElementById('res-size-badge'),
+            copyResBtn: document.getElementById('copy-res-btn'),
+            resEmptyState: document.getElementById('res-empty-state'),
+            resErrorState: document.getElementById('res-error-state'),
+            resErrorMsg: document.getElementById('res-error-msg'),
+            resBodyView: document.getElementById('res-body-view'),
+            resJsonToolbar: document.getElementById('res-json-toolbar'),
+            resJsonSearch: document.getElementById('res-json-search'),
+            resJsonMatchCount: document.getElementById('res-json-match-count'),
+            jsonCollapseAllBtn: document.getElementById('json-collapse-all-btn'),
+            jsonExpandAllBtn: document.getElementById('json-expand-all-btn'),
+            resCodeOutput: document.getElementById('res-code-output'),
+            resHeadersView: document.getElementById('res-headers-view'),
+            resHeadersTbody: document.getElementById('res-headers-tbody'),
+            resHeadersCount: document.getElementById('res-headers-count'),
+
+            // Save Modal
+            saveModal: document.getElementById('save-modal'),
+            saveModalOpenBtn: document.getElementById('save-modal-open-btn'),
+            saveModalClose: document.getElementById('save-modal-close'),
+            saveModalCancel: document.getElementById('save-modal-cancel'),
+            saveModalConfirm: document.getElementById('save-modal-confirm'),
+            saveTargetProject: document.getElementById('save-target-project'),
+            saveEpName: document.getElementById('save-ep-name'),
+            saveEpFolder: document.getElementById('save-ep-folder'),
+
+            // Import Modal
+            importModal: document.getElementById('import-modal'),
+            importModalClose: document.getElementById('import-modal-close'),
+            importModalCancel: document.getElementById('import-modal-cancel'),
+            importModalConfirm: document.getElementById('import-modal-confirm'),
+            importProjectName: document.getElementById('import-project-name'),
+            importFileInput: document.getElementById('import-file-input'),
+            importFileLabel: document.getElementById('import-file-label'),
+            importJsonTextarea: document.getElementById('import-json-textarea'),
+
+            // Env Modal
+            envModal: document.getElementById('env-modal'),
+            envModalClose: document.getElementById('env-modal-close'),
+            envModalDone: document.getElementById('env-modal-done'),
+            envModalSelect: document.getElementById('env-modal-select'),
+            envAddNewBtn: document.getElementById('env-add-new-btn'),
+            envDeleteBtn: document.getElementById('env-delete-btn'),
+            envVarsList: document.getElementById('env-vars-list'),
+            envAddVarBtn: document.getElementById('env-add-var-btn'),
+
+            // Custom Prompt Modal
+            promptModal: document.getElementById('prompt-modal'),
+            promptModalTitle: document.getElementById('prompt-modal-title'),
+            promptModalInput: document.getElementById('prompt-modal-input'),
+            promptModalCancel: document.getElementById('prompt-modal-cancel'),
+            promptModalOk: document.getElementById('prompt-modal-ok'),
+
+            toastContainer: document.getElementById('toast-container')
+        };
+
+        // --- Initialization ---
+        function init() {
+            loadFromStorage();
+            renderEnvDropdown();
+            renderProjectDropdown();
+            renderCollection();
+            if (getActiveProject() && getActiveProject().endpoints.length > 0) {
+                loadEndpointIntoBuilder(getActiveProject().endpoints[0]);
+            } else {
+                createNewBlankRequest();
+            }
+            bindEvents();
+        }
+
+        function loadFromStorage() {
+            try {
+                const rawProjects = localStorage.getItem(STORAGE_KEY_PROJECTS);
+                state.projects = rawProjects ? JSON.parse(rawProjects) : JSON.parse(JSON.stringify(DEFAULT_PROJECTS));
+            } catch (e) {
+                state.projects = JSON.parse(JSON.stringify(DEFAULT_PROJECTS));
+            }
+            if (!Array.isArray(state.projects) || state.projects.length === 0) {
+                state.projects = JSON.parse(JSON.stringify(DEFAULT_PROJECTS));
+            }
+            state.activeProjectId = state.projects[0].id;
+            state.expandedProjectIds = new Set(state.projects.map(p => p.id));
+            state.expandedFolderKeys = new Set();
+            state.projects.forEach(p => {
+                p.endpoints.forEach(ep => {
+                    const folderName = ep.folder || 'General';
+                    state.expandedFolderKeys.add(`${p.id}::${folderName}`);
+                });
+            });
+
+            try {
+                const rawEnvs = localStorage.getItem(STORAGE_KEY_ENVS);
+                state.environments = rawEnvs ? JSON.parse(rawEnvs) : JSON.parse(JSON.stringify(DEFAULT_ENVIRONMENTS));
+            } catch (e) {
+                state.environments = JSON.parse(JSON.stringify(DEFAULT_ENVIRONMENTS));
+            }
+            if (!Array.isArray(state.environments) || state.environments.length === 0) {
+                state.environments = JSON.parse(JSON.stringify(DEFAULT_ENVIRONMENTS));
+            }
+            state.activeEnvId = state.environments[0].id;
+        }
+
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(state.projects));
+            localStorage.setItem(STORAGE_KEY_ENVS, JSON.stringify(state.environments));
+        }
+
+        function getActiveProject() {
+            return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+        }
+
+        function getActiveEnv() {
+            return state.environments.find(e => e.id === state.activeEnvId) || state.environments[0];
+        }
+
+        // --- Custom Prompt Helper (Avoids window.prompt) ---
+        function openCustomPrompt(title, placeholder, onConfirm) {
+            els.promptModalTitle.textContent = title;
+            els.promptModalInput.value = '';
+            els.promptModalInput.placeholder = placeholder || '';
+            els.promptModal.classList.remove('hidden');
+            setTimeout(() => els.promptModalInput.focus(), 50);
+
+            const cleanup = () => {
+                els.promptModal.classList.add('hidden');
+                els.promptModalOk.onclick = null;
+                els.promptModalCancel.onclick = null;
+            };
+
+            els.promptModalCancel.onclick = cleanup;
+            els.promptModalOk.onclick = () => {
+                const val = els.promptModalInput.value.trim();
+                cleanup();
+                if (val) onConfirm(val);
+            };
+        }
+
+        // --- Environment Variable Substitution ---
+        function resolveVariables(str) {
+            if (!str) return '';
+            const env = getActiveEnv();
+            let resolved = str;
+            if (env && Array.isArray(env.vars)) {
+                env.vars.forEach(v => {
+                    if (v.key && v.key.trim()) {
+                        const pattern = new RegExp(`\\{\\{\\s*${escapeRegExp(v.key.trim())}\\s*\\}\\}`, 'g');
+                        resolved = resolved.replace(pattern, v.value || '');
+                    }
+                });
+            }
+            return resolved;
+        }
+
+        function escapeRegExp(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function renderEnvDropdown() {
+            els.envSelect.innerHTML = '';
+            state.environments.forEach(env => {
+                const opt = document.createElement('option');
+                opt.value = env.id;
+                opt.textContent = env.name;
+                opt.className = 'bg-zinc-900 text-zinc-100';
+                if (env.id === state.activeEnvId) opt.selected = true;
+                els.envSelect.appendChild(opt);
+            });
+
+            const activeEnv = getActiveEnv();
+            const baseVar = activeEnv ? activeEnv.vars.find(v => v.key.trim() === 'baseUrl') : null;
+            if (baseVar && baseVar.value) {
+                els.envBaseUrlBadge.textContent = baseVar.value;
+                els.envBaseUrlBadge.classList.remove('hidden');
+            } else {
+                els.envBaseUrlBadge.classList.add('hidden');
+            }
+            updateResolvedUrlPreview();
+        }
+
+        function updateResolvedUrlPreview() {
+            const raw = els.requestUrl.value.trim();
+            if (!raw) {
+                els.resolvedUrlPreview.textContent = '—';
+                return;
+            }
+            els.resolvedUrlPreview.textContent = resolveVariables(raw);
+        }
+
+        // --- Project & API Collection Rendering ---
+        function renderProjectDropdown() {
+            els.projectSelect.innerHTML = '';
+            state.projects.forEach(proj => {
+                const opt = document.createElement('option');
+                opt.value = proj.id;
+                opt.textContent = `${proj.name} (${proj.endpoints.length})`;
+                opt.className = 'bg-zinc-900 text-zinc-100';
+                if (proj.id === state.activeProjectId) opt.selected = true;
+                els.projectSelect.appendChild(opt);
+            });
+
+            const activeProj = getActiveProject();
+            if (activeProj) {
+                els.activeProjectPill.textContent = `Project: ${activeProj.name}`;
+            }
+        }
+
+        function getMethodBadgeStyle(method) {
+            switch (method) {
+                case 'GET': return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20';
+                case 'POST': return 'text-amber-400 bg-amber-500/10 border-amber-500/20';
+                case 'PUT': return 'text-sky-400 bg-sky-500/10 border-sky-500/20';
+                case 'PATCH': return 'text-purple-400 bg-purple-500/10 border-purple-500/20';
+                case 'DELETE': return 'text-rose-400 bg-rose-500/10 border-rose-500/20';
+                default: return 'text-zinc-400 bg-zinc-500/10 border-zinc-500/20';
+            }
+        }
+
+        function renderCollection(filterText = '') {
+            els.collectionList.innerHTML = '';
+            const query = filterText.toLowerCase().trim();
+
+            if (state.sidebarViewMode === 'all-projects') {
+                let totalApisAcrossAll = 0;
+
+                state.projects.forEach(project => {
+                    const filteredEps = project.endpoints.filter(ep =>
+                        ep.name.toLowerCase().includes(query) ||
+                        ep.url.toLowerCase().includes(query) ||
+                        ep.method.toLowerCase().includes(query) ||
+                        (ep.folder && ep.folder.toLowerCase().includes(query)) ||
+                        project.name.toLowerCase().includes(query)
+                    );
+
+                    totalApisAcrossAll += filteredEps.length;
+                    if (query && filteredEps.length === 0) return;
+
+                    const isExpanded = query ? true : state.expandedProjectIds.has(project.id);
+                    const isCurrentProject = project.id === state.activeProjectId;
+
+                    const projBlock = document.createElement('div');
+                    projBlock.className = `rounded-xl border transition ${isCurrentProject ? 'border-zinc-700 bg-zinc-950/70' : 'border-zinc-800/80 bg-zinc-950/30'}`;
+
+                    const projHeader = document.createElement('div');
+                    projHeader.className = 'flex items-center justify-between px-2.5 py-2 cursor-pointer select-none hover:bg-zinc-800/50 rounded-t-xl';
+                    projHeader.innerHTML = `
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <svg class="w-3.5 h-3.5 text-zinc-400 transition-transform ${isExpanded ? 'rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                            <svg class="w-3.5 h-3.5 text-orange-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                            <span class="text-xs font-semibold text-zinc-100 truncate">${escapeHtml(project.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" class="add-folder-in-proj-btn px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-orange-500/20 text-[10px] text-zinc-300 hover:text-orange-300 border border-zinc-700/70 transition" title="Create New Folder in Project">+ Folder</button>
+                            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">${filteredEps.length}</span>
+                        </div>
+                    `;
+
+                    projHeader.querySelector('.add-folder-in-proj-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        state.activeProjectId = project.id;
+                        state.expandedProjectIds.add(project.id);
+                        openCustomPrompt(`New Folder in "${project.name}"`, 'e.g., Auth, Users, Payments', (folderName) => {
+                            const folderKey = `${project.id}::${folderName}`;
+                            state.expandedFolderKeys.add(folderKey);
+                            openCreateApiInFolderModal(project.id, folderName);
+                        });
+                    });
+
+                    projHeader.addEventListener('click', () => {
+                        if (state.expandedProjectIds.has(project.id)) {
+                            state.expandedProjectIds.delete(project.id);
+                        } else {
+                            state.expandedProjectIds.add(project.id);
+                        }
+                        state.activeProjectId = project.id;
+                        renderProjectDropdown();
+                        renderCollection(els.collectionSearch.value);
+                    });
+
+                    projBlock.appendChild(projHeader);
+
+                    if (isExpanded) {
+                        const epContainer = document.createElement('div');
+                        epContainer.className = 'p-1.5 pt-1 space-y-1.5 border-t border-zinc-800/50';
+                        epContainer.appendChild(buildCollapsibleFoldersSection(project, filteredEps, query));
+                        projBlock.appendChild(epContainer);
+                    }
+
+                    els.collectionList.appendChild(projBlock);
+                });
+
+                els.projectApiCount.textContent = `${totalApisAcrossAll} API${totalApisAcrossAll === 1 ? '' : 's'} across ${state.projects.length} project${state.projects.length === 1 ? '' : 's'}`;
+                return;
+            }
+
+            const activeProj = getActiveProject();
+            if (!activeProj) return;
+
+            const filtered = activeProj.endpoints.filter(ep =>
+                ep.name.toLowerCase().includes(query) ||
+                ep.url.toLowerCase().includes(query) ||
+                ep.method.toLowerCase().includes(query) ||
+                (ep.folder && ep.folder.toLowerCase().includes(query))
+            );
+
+            els.projectApiCount.textContent = `${filtered.length} API${filtered.length === 1 ? '' : 's'} in ${activeProj.name}`;
+
+            if (filtered.length === 0 && activeProj.endpoints.length === 0) {
+                const emptyBox = document.createElement('div');
+                emptyBox.className = 'text-center py-6 px-3 space-y-2';
+                emptyBox.innerHTML = `<p class="text-xs text-zinc-400">No APIs in ${escapeHtml(activeProj.name)} yet.</p>`;
+                const quickAddBtn = document.createElement('button');
+                quickAddBtn.type = 'button';
+                quickAddBtn.className = 'px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-xs font-medium text-white';
+                quickAddBtn.textContent = '+ Add First API / Folder';
+                quickAddBtn.addEventListener('click', () => openCreateApiInFolderModal(activeProj.id, 'General'));
+                emptyBox.appendChild(quickAddBtn);
+                els.collectionList.appendChild(emptyBox);
+                return;
+            }
+
+            if (state.sidebarViewMode === 'unified') {
+                filtered.forEach(ep => {
+                    els.collectionList.appendChild(createEndpointRowElement(ep, true, activeProj.id));
+                });
+            } else {
+                els.collectionList.appendChild(buildCollapsibleFoldersSection(activeProj, filtered, query));
+            }
+        }
+
+        function buildCollapsibleFoldersSection(project, endpointsList, query = '') {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'space-y-1.5';
+
+            const groups = {};
+            // Ensure known folders from all endpoints in this project are present even when filtering is empty
+            project.endpoints.forEach(ep => {
+                const fName = ep.folder || 'General';
+                if (!groups[fName]) groups[fName] = [];
+            });
+            if (Object.keys(groups).length === 0) {
+                groups['General'] = [];
+            }
+
+            endpointsList.forEach(ep => {
+                const fName = ep.folder || 'General';
+                if (!groups[fName]) groups[fName] = [];
+                groups[fName].push(ep);
+            });
+
+            Object.entries(groups).forEach(([folderName, items]) => {
+                if (query && items.length === 0) return;
+
+                const folderKey = `${project.id}::${folderName}`;
+                const isFolderExpanded = query ? true : state.expandedFolderKeys.has(folderKey);
+
+                const folderBox = document.createElement('div');
+                folderBox.className = 'rounded-lg bg-zinc-900/70 border border-zinc-800/70 overflow-hidden';
+
+                const folderHeader = document.createElement('div');
+                folderHeader.className = 'flex items-center justify-between px-2 py-1.5 text-[11px] font-semibold text-zinc-300 hover:bg-zinc-800/60 cursor-pointer select-none';
+                folderHeader.innerHTML = `
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <svg class="w-3 h-3 text-zinc-400 transition-transform shrink-0 ${isFolderExpanded ? 'rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        <svg class="w-3.5 h-3.5 text-amber-400/90 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                        <span class="truncate">${escapeHtml(folderName)}</span>
+                        <span class="text-[10px] font-mono text-zinc-500">(${items.length})</span>
+                    </div>
+                    <button type="button" class="add-api-to-folder-btn px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-orange-500/20 text-[10px] font-medium text-orange-300 hover:text-orange-200 border border-zinc-700/60 transition shrink-0" title="Add API inside ${escapeHtml(folderName)}">+ API</button>
+                `;
+
+                folderHeader.querySelector('.add-api-to-folder-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    state.activeProjectId = project.id;
+                    state.expandedProjectIds.add(project.id);
+                    state.expandedFolderKeys.add(folderKey);
+                    openCreateApiInFolderModal(project.id, folderName);
+                });
+
+                folderHeader.addEventListener('click', () => {
+                    if (state.expandedFolderKeys.has(folderKey)) {
+                        state.expandedFolderKeys.delete(folderKey);
+                    } else {
+                        state.expandedFolderKeys.add(folderKey);
+                    }
+                    renderCollection(els.collectionSearch.value);
+                });
+
+                folderBox.appendChild(folderHeader);
+
+                if (isFolderExpanded) {
+                    const folderItemsDiv = document.createElement('div');
+                    folderItemsDiv.className = 'p-1 space-y-1 border-t border-zinc-800/50 bg-zinc-950/40';
+                    if (items.length === 0) {
+                        folderItemsDiv.innerHTML = `<div class="text-[10px] text-zinc-500 px-2 py-1.5">Folder is empty. Click "+ API" to add an API here.</div>`;
+                    } else {
+                        items.forEach(ep => {
+                            folderItemsDiv.appendChild(createEndpointRowElement(ep, false, project.id));
+                        });
+                    }
+                    folderBox.appendChild(folderItemsDiv);
+                }
+
+                wrapper.appendChild(folderBox);
+            });
+
+            return wrapper;
+        }
+
+        function openCreateApiInFolderModal(projectId, folderName) {
+            state.activeProjectId = projectId;
+            renderProjectDropdown();
+
+            els.saveTargetProject.innerHTML = '';
+            state.projects.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = p.name;
+                if (p.id === projectId) opt.selected = true;
+                els.saveTargetProject.appendChild(opt);
+            });
+
+            // Reset activeEndpointId so saving creates a new API inside this folder
+            state.activeEndpointId = null;
+            els.activeEndpointBadge.classList.add('hidden');
+            els.saveEpName.value = '';
+            els.saveEpFolder.value = folderName || 'General';
+            if (!els.requestUrl.value.trim()) {
+                els.requestUrl.value = '{{baseUrl}}/';
+                updateResolvedUrlPreview();
+            }
+            els.saveModal.classList.remove('hidden');
+            setTimeout(() => els.saveEpName.focus(), 50);
+        }
+
+        function createEndpointRowElement(ep, showFolderTag, projectId) {
+            const isSelected = ep.id === state.activeEndpointId;
+            const row = document.createElement('div');
+            row.className = `group flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl cursor-pointer transition border ${
+                isSelected
+                    ? 'bg-orange-500/10 border-orange-500/40 text-white'
+                    : 'bg-zinc-950/40 hover:bg-zinc-800/70 border-transparent text-zinc-300'
+            }`;
+
+            const folderBadgeHtml = (showFolderTag && ep.folder)
+                ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 shrink-0">${escapeHtml(ep.folder)}</span>`
+                : '';
+
+            row.innerHTML = `
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 w-12 text-center ${getMethodBadgeStyle(ep.method)}">${ep.method}</span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                            <p class="text-xs font-medium truncate ${isSelected ? 'text-orange-200' : 'text-zinc-200'}">${escapeHtml(ep.name)}</p>
+                            ${folderBadgeHtml}
+                        </div>
+                        <p class="text-[10px] font-mono text-zinc-500 truncate">${escapeHtml(ep.url)}</p>
+                    </div>
+                </div>
+                <button class="delete-ep-btn opacity-0 group-hover:opacity-100 p-1 rounded-lg hover:bg-rose-500/20 text-zinc-500 hover:text-rose-400 transition shrink-0" title="Remove API">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+            `;
+
+            row.addEventListener('click', (e) => {
+                if (e.target.closest('.delete-ep-btn')) {
+                    deleteEndpoint(ep.id, projectId);
+                    return;
+                }
+                if (projectId && projectId !== state.activeProjectId) {
+                    state.activeProjectId = projectId;
+                    renderProjectDropdown();
+                }
+                loadEndpointIntoBuilder(ep);
+                if (window.innerWidth < 1024) {
+                    els.sidebar.classList.add('hidden');
+                }
+            });
+
+            return row;
+        }
+
+        function loadEndpointIntoBuilder(ep) {
+            state.activeEndpointId = ep.id;
+            els.activeEndpointBadge.textContent = `${ep.folder || 'General'} / ${ep.name}`;
+            els.activeEndpointBadge.classList.remove('hidden');
+
+            els.httpMethod.value = ep.method || 'GET';
+            updateMethodSelectColor();
+
+            state.isSyncingUrl = true;
+            els.requestUrl.value = ep.url || '';
+            state.isSyncingUrl = false;
+
+            els.paramsList.innerHTML = '';
+            const params = (ep.params && ep.params.length) ? ep.params : extractParamsFromUrl(ep.url || '');
+            if (params.length > 0) {
+                params.forEach(p => addKeyValueRow(els.paramsList, p.key, p.value, p.enabled !== false, 'param'));
+            } else {
+                addKeyValueRow(els.paramsList, '', '', true, 'param');
+            }
+            updateTabCounts();
+
+            els.headersList.innerHTML = '';
+            if (ep.headers && ep.headers.length > 0) {
+                ep.headers.forEach(h => addKeyValueRow(els.headersList, h.key, h.value, h.enabled !== false, 'header'));
+            } else {
+                addKeyValueRow(els.headersList, '', '', true, 'header');
+            }
+            updateTabCounts();
+
+            const auth = ep.auth || { type: 'none', bearer: '', user: '', pass: '' };
+            els.authType.value = auth.type || 'none';
+            els.authBearerToken.value = auth.bearer || '';
+            els.authBasicUser.value = auth.user || '';
+            els.authBasicPass.value = auth.pass || '';
+            updateAuthVisibility();
+
+            const mode = ep.bodyMode || 'none';
+            const radio = document.querySelector(`input[name="body-mode"][value="${mode}"]`);
+            if (radio) radio.checked = true;
+            els.requestBodyJson.value = ep.body || '';
+            updateBodyVisibility();
+            validateJsonEditor();
+
+            updateResolvedUrlPreview();
+            renderCollection(els.collectionSearch.value);
+        }
+
+        function createNewBlankRequest() {
+            state.activeEndpointId = null;
+            els.activeEndpointBadge.classList.add('hidden');
+            els.httpMethod.value = 'GET';
+            updateMethodSelectColor();
+            els.requestUrl.value = '{{baseUrl}}/';
+            els.paramsList.innerHTML = '';
+            addKeyValueRow(els.paramsList, '', '', true, 'param');
+            els.headersList.innerHTML = '';
+            addKeyValueRow(els.headersList, 'Accept', 'application/json', true, 'header');
+            els.authType.value = 'none';
+            updateAuthVisibility();
+            document.querySelector('input[name="body-mode"][value="none"]').checked = true;
+            els.requestBodyJson.value = '';
+            updateBodyVisibility();
+            updateTabCounts();
+            updateResolvedUrlPreview();
+            renderCollection(els.collectionSearch.value);
+        }
+
+        function deleteEndpoint(id, projectId = state.activeProjectId) {
+            const targetProj = state.projects.find(p => p.id === projectId) || getActiveProject();
+            if (!targetProj) return;
+            targetProj.endpoints = targetProj.endpoints.filter(item => item.id !== id);
+            if (state.activeEndpointId === id) {
+                state.activeEndpointId = null;
+                els.activeEndpointBadge.classList.add('hidden');
+            }
+            saveToStorage();
+            renderProjectDropdown();
+            renderCollection(els.collectionSearch.value);
+            showToast('API endpoint removed');
+        }
+
+        // --- Dynamic Key-Value Rows (Params & Headers) ---
+        function addKeyValueRow(container, key = '', value = '', enabled = true, type = 'param') {
+            const row = document.createElement('div');
+            row.className = 'kv-row flex items-center gap-1.5';
+            row.innerHTML = `
+                <input type="checkbox" ${enabled ? 'checked' : ''} class="kv-enabled accent-orange-500 w-3.5 h-3.5 rounded cursor-pointer shrink-0">
+                <input type="text" value="${escapeHtml(key)}" placeholder="Key" class="kv-key w-1/2 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 font-mono text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-orange-500">
+                <input type="text" value="${escapeHtml(value)}" placeholder="Value" class="kv-val w-1/2 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 font-mono text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-orange-500">
+                <button type="button" class="kv-del p-1.5 text-zinc-500 hover:text-rose-400 rounded-lg transition shrink-0" title="Delete row">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            `;
+
+            row.querySelector('.kv-del').addEventListener('click', () => {
+                row.remove();
+                if (type === 'param') syncParamsToUrl();
+                updateTabCounts();
+            });
+
+            row.querySelectorAll('input').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    if (type === 'param') syncParamsToUrl();
+                    updateTabCounts();
+                });
+            });
+
+            container.appendChild(row);
+        }
+
+        function getKeyValueRows(container) {
+            const rows = [];
+            container.querySelectorAll('.kv-row').forEach(row => {
+                const enabled = row.querySelector('.kv-enabled').checked;
+                const key = row.querySelector('.kv-key').value.trim();
+                const value = row.querySelector('.kv-val').value;
+                if (key !== '' || value !== '') {
+                    rows.push({ key, value, enabled });
+                }
+            });
+            return rows;
+        }
+
+        function updateTabCounts() {
+            const pCount = getKeyValueRows(els.paramsList).filter(r => r.enabled && r.key).length;
+            const hCount = getKeyValueRows(els.headersList).filter(r => r.enabled && r.key).length;
+            els.paramsCount.textContent = pCount > 0 ? pCount : '';
+            els.headersCount.textContent = hCount > 0 ? hCount : '';
+        }
+
+        // --- Two-Way Sync Between URL Bar & Params Table ---
+        function extractParamsFromUrl(urlStr) {
+            const qIndex = urlStr.indexOf('?');
+            if (qIndex === -1) return [];
+            const queryString = urlStr.slice(qIndex + 1);
+            if (!queryString) return [];
+            return queryString.split('&').map(pair => {
+                const [k, ...vParts] = pair.split('=');
+                return {
+                    key: decodeURIComponent(k || ''),
+                    value: decodeURIComponent(vParts.join('=') || ''),
+                    enabled: true
+                };
+            }).filter(p => p.key !== '');
+        }
+
+        function syncUrlToParams() {
+            if (state.isSyncingUrl) return;
+            const urlStr = els.requestUrl.value;
+            const extracted = extractParamsFromUrl(urlStr);
+            els.paramsList.innerHTML = '';
+            if (extracted.length > 0) {
+                extracted.forEach(p => addKeyValueRow(els.paramsList, p.key, p.value, true, 'param'));
+            } else {
+                addKeyValueRow(els.paramsList, '', '', true, 'param');
+            }
+            updateTabCounts();
+            updateResolvedUrlPreview();
+        }
+
+        function syncParamsToUrl() {
+            state.isSyncingUrl = true;
+            const currentUrl = els.requestUrl.value;
+            const qIndex = currentUrl.indexOf('?');
+            const basePart = qIndex === -1 ? currentUrl : currentUrl.slice(0, qIndex);
+            const activeParams = getKeyValueRows(els.paramsList).filter(p => p.enabled && p.key !== '');
+
+            if (activeParams.length === 0) {
+                els.requestUrl.value = basePart;
+            } else {
+                const qs = activeParams
+                    .map(p => `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`)
+                    .join('&');
+                els.requestUrl.value = `${basePart}?${qs}`;
+            }
+            updateResolvedUrlPreview();
+            state.isSyncingUrl = false;
+        }
+
+        // --- Request Execution Engine ---
+        async function sendHttpRequest() {
+            const rawUrl = els.requestUrl.value.trim();
+            if (!rawUrl) {
+                showToast('Please enter a valid Request URL', 'error');
+                els.requestUrl.focus();
+                return;
+            }
+
+            const resolvedUrl = resolveVariables(rawUrl);
+            const method = els.httpMethod.value;
+
+            const headersObj = {};
+            getKeyValueRows(els.headersList).forEach(h => {
+                if (h.enabled && h.key) {
+                    headersObj[h.key] = resolveVariables(h.value);
+                }
+            });
+
+            const authType = els.authType.value;
+            if (authType === 'bearer') {
+                const token = resolveVariables(els.authBearerToken.value.trim());
+                if (token) headersObj['Authorization'] = `Bearer ${token}`;
+            } else if (authType === 'basic') {
+                const user = resolveVariables(els.authBasicUser.value);
+                const pass = resolveVariables(els.authBasicPass.value);
+                headersObj['Authorization'] = 'Basic ' + btoa(`${user}:${pass}`);
+            }
+
+            const bodyMode = document.querySelector('input[name="body-mode"]:checked').value;
+            let fetchBody = undefined;
+
+            if (bodyMode === 'json' && method !== 'GET' && method !== 'HEAD') {
+                const rawJson = resolveVariables(els.requestBodyJson.value.trim());
+                if (rawJson) {
+                    try {
+                        JSON.parse(rawJson);
+                        fetchBody = rawJson;
+                        if (!Object.keys(headersObj).some(k => k.toLowerCase() === 'content-type')) {
+                            headersObj['Content-Type'] = 'application/json';
+                        }
+                    } catch (e) {
+                        showToast('Invalid JSON in Request Body', 'error');
+                        return;
+                    }
+                }
+            }
+
+            setLoadingState(true);
+            const startTime = performance.now();
+
+            try {
+                const response = await fetch(resolvedUrl, {
+                    method,
+                    headers: headersObj,
+                    body: fetchBody
+                });
+
+                const endTime = performance.now();
+                const durationMs = Math.round(endTime - startTime);
+                const rawText = await response.text();
+                state.lastResponseText = rawText;
+
+                const byteSize = new Blob([rawText]).size;
+                const sizeFormatted = byteSize > 1024 ? `${(byteSize / 1024).toFixed(2)} KB` : `${byteSize} B`;
+
+                renderSuccessResponse(response, rawText, durationMs, sizeFormatted);
+            } catch (err) {
+                renderErrorResponse(err.message || 'Network Error / Failed to fetch');
+            } finally {
+                setLoadingState(false);
+            }
+        }
+
+        function setLoadingState(isLoading) {
+            els.sendBtn.disabled = isLoading;
+            if (isLoading) {
+                els.sendBtnText.textContent = 'Sending...';
+                els.sendIcon.classList.add('hidden');
+                els.sendSpinner.classList.remove('hidden');
+            } else {
+                els.sendBtnText.textContent = 'Send';
+                els.sendIcon.classList.remove('hidden');
+                els.sendSpinner.classList.add('hidden');
+            }
+        }
+
+        function renderSuccessResponse(response, rawText, durationMs, sizeFormatted) {
+            els.resEmptyState.classList.add('hidden');
+            els.resErrorState.classList.add('hidden');
+            els.responseMetrics.classList.remove('hidden');
+
+            const status = response.status;
+            const statusText = response.statusText || (status === 200 ? 'OK' : '');
+            els.resStatusBadge.textContent = `${status} ${statusText}`;
+
+            if (status >= 200 && status < 300) {
+                els.resStatusBadge.className = 'px-2 py-0.5 rounded font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+            } else if (status >= 300 && status < 400) {
+                els.resStatusBadge.className = 'px-2 py-0.5 rounded font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20';
+            } else {
+                els.resStatusBadge.className = 'px-2 py-0.5 rounded font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20';
+            }
+
+            els.resTimeBadge.textContent = `${durationMs} ms`;
+            els.resSizeBadge.textContent = sizeFormatted;
+
+            state.collapsedPaths = new Set();
+            state.jsonSearchQuery = '';
+            if (els.resJsonSearch) els.resJsonSearch.value = '';
+
+            try {
+                const parsed = JSON.parse(rawText);
+                state.lastParsedJson = parsed;
+                state.isJsonResponse = true;
+                els.resJsonToolbar.classList.remove('hidden');
+                renderInteractiveJsonTree();
+            } catch (e) {
+                state.lastParsedJson = null;
+                state.isJsonResponse = false;
+                els.resJsonToolbar.classList.add('hidden');
+                const lines = escapeHtml(rawText || '(Empty Response Body)').split('\n');
+                els.resCodeOutput.innerHTML = lines.map((line, idx) => `
+                    <div class="json-tree-row">
+                        <span class="json-line-num">${idx + 1}</span>
+                        <span class="json-fold-spacer"></span>
+                        <span class="whitespace-pre">${line}</span>
+                    </div>
+                `).join('');
+            }
+
+            els.resHeadersTbody.innerHTML = '';
+            let headerCount = 0;
+            response.headers.forEach((val, key) => {
+                headerCount++;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2 px-3 text-zinc-400 font-medium">${escapeHtml(key)}</td>
+                    <td class="py-2 px-3 text-zinc-200 break-all">${escapeHtml(val)}</td>
+                `;
+                els.resHeadersTbody.appendChild(tr);
+            });
+            els.resHeadersCount.textContent = headerCount > 0 ? `(${headerCount})` : '';
+
+            switchResponseTab('body');
+        }
+
+        function renderErrorResponse(message) {
+            els.resEmptyState.classList.add('hidden');
+            els.resBodyView.classList.add('hidden');
+            els.resHeadersView.classList.add('hidden');
+            els.responseMetrics.classList.add('hidden');
+            els.resErrorState.classList.remove('hidden');
+            els.resErrorMsg.textContent = message;
+        }
+
+        // --- Interactive Collapsible JSON Tree & Live Search ---
+        function highlightSearchMatch(escapedText, query) {
+            if (!query) return escapedText;
+            const regex = new RegExp(`(${escapeRegExp(escapeHtml(query))})`, 'gi');
+            return escapedText.replace(regex, '<mark class="json-highlight">$1</mark>');
+        }
+
+        function buildJsonTreeRows(val, keyName = null, depth = 0, path = 'root', isLast = true) {
+            const rows = [];
+            const indentPx = depth * 18;
+            const comma = isLast ? '' : '<span class="text-zinc-500">,</span>';
+            const q = state.jsonSearchQuery.trim();
+
+            const keyHtml = keyName !== null
+                ? `<span class="json-key">"${highlightSearchMatch(escapeHtml(keyName), q)}"</span><span class="text-zinc-400">: </span>`
+                : '';
+
+            if (val !== null && typeof val === 'object') {
+                const isArray = Array.isArray(val);
+                const openBracket = isArray ? '[' : '{';
+                const closeBracket = isArray ? ']' : '}';
+                const entries = isArray ? val.map((v, i) => [String(i), v]) : Object.entries(val);
+                const isEmpty = entries.length === 0;
+                const isCollapsed = state.collapsedPaths.has(path);
+
+                if (isEmpty) {
+                    rows.push({
+                        collapsible: false,
+                        path,
+                        html: `<span style="padding-left:${indentPx}px">${keyHtml}<span class="text-zinc-300">${openBracket}${closeBracket}</span>${comma}</span>`
+                    });
+                    return rows;
+                }
+
+                if (isCollapsed) {
+                    const summary = isArray ? `${entries.length} items` : `${entries.length} keys`;
+                    rows.push({
+                        collapsible: true,
+                        collapsed: true,
+                        path,
+                        html: `<span style="padding-left:${indentPx}px">${keyHtml}<span class="text-zinc-300">${openBracket}</span> <span class="text-[11px] text-zinc-500 italic bg-zinc-800/80 px-1.5 py-0.2 rounded cursor-pointer json-inline-expand" data-path="${escapeHtml(path)}">${summary}</span> <span class="text-zinc-300">${closeBracket}</span>${comma}</span>`
+                    });
+                    return rows;
+                }
+
+                rows.push({
+                    collapsible: true,
+                    collapsed: false,
+                    path,
+                    html: `<span style="padding-left:${indentPx}px">${keyHtml}<span class="text-zinc-300">${openBracket}</span></span>`
+                });
+
+                entries.forEach(([childKey, childVal], idx) => {
+                    const childIsLast = idx === entries.length - 1;
+                    const childPath = `${path}.${childKey}`;
+                    const displayKey = isArray ? null : childKey;
+                    rows.push(...buildJsonTreeRows(childVal, displayKey, depth + 1, childPath, childIsLast));
+                });
+
+                rows.push({
+                    collapsible: false,
+                    path: `${path}__end`,
+                    html: `<span style="padding-left:${indentPx}px"><span class="text-zinc-300">${closeBracket}</span>${comma}</span>`
+                });
+            } else {
+                let valHtml = '';
+                if (typeof val === 'string') {
+                    valHtml = `<span class="json-string">"${highlightSearchMatch(escapeHtml(val), q)}"</span>`;
+                } else if (typeof val === 'number') {
+                    valHtml = `<span class="json-number">${highlightSearchMatch(String(val), q)}</span>`;
+                } else if (typeof val === 'boolean') {
+                    valHtml = `<span class="json-boolean">${highlightSearchMatch(String(val), q)}</span>`;
+                } else {
+                    valHtml = `<span class="json-null">${highlightSearchMatch('null', q)}</span>`;
+                }
+
+                rows.push({
+                    collapsible: false,
+                    path,
+                    html: `<span style="padding-left:${indentPx}px">${keyHtml}${valHtml}${comma}</span>`
+                });
+            }
+
+            return rows;
+        }
+
+        function renderInteractiveJsonTree() {
+            if (!state.isJsonResponse) return;
+            const rows = buildJsonTreeRows(state.lastParsedJson);
+
+            els.resCodeOutput.innerHTML = rows.map((row, index) => {
+                const foldControl = row.collapsible
+                    ? `<button type="button" class="json-fold-btn" data-path="${escapeHtml(row.path)}" title="${row.collapsed ? 'Expand' : 'Collapse'}">
+                        ${row.collapsed
+                            ? '<svg class="w-3 h-3 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>'
+                            : '<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>'
+                        }
+                       </button>`
+                    : `<span class="json-fold-spacer"></span>`;
+
+                return `
+                    <div class="json-tree-row">
+                        <span class="json-line-num">${index + 1}</span>
+                        ${foldControl}
+                        <span class="whitespace-pre">${row.html}</span>
+                    </div>
+                `;
+            }).join('');
+
+            const q = state.jsonSearchQuery.trim();
+            if (q) {
+                const matches = els.resCodeOutput.querySelectorAll('mark.json-highlight').length;
+                els.resJsonMatchCount.textContent = `${matches} match${matches === 1 ? '' : 'es'}`;
+                els.resJsonMatchCount.classList.remove('hidden');
+            } else {
+                els.resJsonMatchCount.classList.add('hidden');
+            }
+        }
+
+        function collectAllCollapsiblePaths(val, currentPath = 'root', acc = []) {
+            if (val !== null && typeof val === 'object') {
+                const entries = Array.isArray(val) ? val.map((v, i) => [String(i), v]) : Object.entries(val);
+                if (entries.length > 0) {
+                    acc.push(currentPath);
+                    entries.forEach(([k, child]) => collectAllCollapsiblePaths(child, `${currentPath}.${k}`, acc));
+                }
+            }
+            return acc;
+        }
+
+        // --- Multi-Format Project Importer (Postman v2.1, OpenAPI/Swagger, API Forge) ---
+        function parseImportedProject(rawJsonText, customNameOverride = '') {
+            let parsed;
+            try {
+                parsed = JSON.parse(rawJsonText);
+            } catch (e) {
+                throw new Error('Invalid JSON syntax. Please check your file or pasted text.');
+            }
+
+            let detectedName = customNameOverride.trim();
+            const endpoints = [];
+
+            if (parsed.info && Array.isArray(parsed.item)) {
+                detectedName = detectedName || parsed.info.name || 'Imported Postman Collection';
+
+                function extractPostmanItems(items, folderPath = '') {
+                    items.forEach(item => {
+                        if (Array.isArray(item.item)) {
+                            const nextFolder = folderPath ? `${folderPath} / ${item.name}` : item.name;
+                            extractPostmanItems(item.item, nextFolder);
+                        } else if (item.request) {
+                            const req = item.request;
+                            const method = (req.method || 'GET').toUpperCase();
+                            let rawUrl = '';
+                            let params = [];
+
+                            if (typeof req.url === 'string') {
+                                rawUrl = req.url;
+                            } else if (req.url && typeof req.url === 'object') {
+                                rawUrl = req.url.raw || '';
+                                if (Array.isArray(req.url.query)) {
+                                    params = req.url.query.map(q => ({
+                                        key: q.key || '',
+                                        value: q.value || '',
+                                        enabled: !q.disabled
+                                    }));
+                                }
+                            }
+
+                            rawUrl = normalizeToBaseUrlPlaceholder(rawUrl);
+
+                            const headers = Array.isArray(req.header)
+                                ? req.header.map(h => ({ key: h.key || '', value: h.value || '', enabled: !h.disabled }))
+                                : [];
+
+                            let auth = { type: 'none', bearer: '', user: '', pass: '' };
+                            if (req.auth && req.auth.type === 'bearer' && Array.isArray(req.auth.bearer)) {
+                                const tokenObj = req.auth.bearer.find(b => b.key === 'token');
+                                auth = { type: 'bearer', bearer: tokenObj ? tokenObj.value : '{{token}}', user: '', pass: '' };
+                            }
+
+                            let bodyMode = 'none';
+                            let body = '';
+                            if (req.body && req.body.mode === 'raw' && req.body.raw) {
+                                bodyMode = 'json';
+                                body = req.body.raw;
+                            }
+
+                            endpoints.push({
+                                id: 'ep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+                                folder: folderPath || 'General',
+                                name: item.name || `${method} ${rawUrl}`,
+                                method,
+                                url: rawUrl,
+                                params,
+                                headers,
+                                auth,
+                                bodyMode,
+                                body
+                            });
+                        }
+                    });
+                }
+
+                extractPostmanItems(parsed.item);
+            } else if ((parsed.openapi || parsed.swagger) && parsed.paths) {
+                detectedName = detectedName || (parsed.info && parsed.info.title) || 'Imported OpenAPI Project';
+                Object.entries(parsed.paths).forEach(([pathKey, pathMethods]) => {
+                    Object.entries(pathMethods).forEach(([methodKey, op]) => {
+                        const upperMethod = methodKey.toUpperCase();
+                        if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(upperMethod)) return;
+
+                        const folder = (Array.isArray(op.tags) && op.tags[0]) ? op.tags[0] : 'General';
+                        const name = op.summary || op.operationId || `${upperMethod} ${pathKey}`;
+                        const params = [];
+
+                        if (Array.isArray(op.parameters)) {
+                            op.parameters.forEach(p => {
+                                if (p.in === 'query') {
+                                    params.push({ key: p.name, value: '', enabled: true });
+                                }
+                            });
+                        }
+
+                        endpoints.push({
+                            id: 'ep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+                            folder,
+                            name,
+                            method: upperMethod,
+                            url: `{{baseUrl}}${pathKey}`,
+                            params,
+                            headers: [{ key: 'Accept', value: 'application/json', enabled: true }],
+                            auth: { type: 'none', bearer: '', user: '', pass: '' },
+                            bodyMode: ['POST', 'PUT', 'PATCH'].includes(upperMethod) ? 'json' : 'none',
+                            body: ['POST', 'PUT', 'PATCH'].includes(upperMethod) ? '{\n  \n}' : ''
+                        });
+                    });
+                });
+            } else if (Array.isArray(parsed.endpoints)) {
+                detectedName = detectedName || parsed.name || 'Imported Project';
+                parsed.endpoints.forEach(ep => {
+                    endpoints.push({
+                        ...ep,
+                        id: 'ep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)
+                    });
+                });
+            } else if (Array.isArray(parsed)) {
+                detectedName = detectedName || 'Imported API List';
+                parsed.forEach(ep => {
+                    endpoints.push({
+                        id: 'ep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+                        folder: ep.folder || 'General',
+                        name: ep.name || ep.url || 'API Endpoint',
+                        method: (ep.method || 'GET').toUpperCase(),
+                        url: ep.url || '{{baseUrl}}/',
+                        params: ep.params || [],
+                        headers: ep.headers || [],
+                        auth: ep.auth || { type: 'none', bearer: '', user: '', pass: '' },
+                        bodyMode: ep.bodyMode || 'none',
+                        body: ep.body || ''
+                    });
+                });
+            } else {
+                throw new Error('Unrecognized JSON format. Please provide Postman v2.1, OpenAPI/Swagger, or API Forge JSON.');
+            }
+
+            if (endpoints.length === 0) {
+                throw new Error('No valid API endpoints found inside the provided JSON.');
+            }
+
+            return {
+                id: 'proj-' + Date.now(),
+                name: detectedName,
+                endpoints
+            };
+        }
+
+        function normalizeToBaseUrlPlaceholder(url) {
+            if (!url) return '{{baseUrl}}/';
+            if (url.includes('{{')) return url;
+            try {
+                const parsed = new URL(url);
+                return `{{baseUrl}}${parsed.pathname}${parsed.search}`;
+            } catch (e) {
+                return url.startsWith('/') ? `{{baseUrl}}${url}` : url;
+            }
+        }
+
+        // --- Environment Variables Modal Logic ---
+        function renderEnvModalRows(envId) {
+            const env = state.environments.find(e => e.id === envId) || getActiveEnv();
+            els.envVarsList.innerHTML = '';
+
+            env.vars.forEach((v, idx) => {
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-12 gap-2 items-center';
+                row.innerHTML = `
+                    <input type="text" value="${escapeHtml(v.key)}" placeholder="baseUrl" class="env-var-key col-span-4 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 font-mono text-xs text-orange-300 focus:outline-none focus:border-orange-500">
+                    <input type="text" value="${escapeHtml(v.value)}" placeholder="http://localhost:3000" class="env-var-val col-span-7 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 font-mono text-xs text-zinc-200 focus:outline-none focus:border-orange-500">
+                    <button type="button" class="env-var-del col-span-1 flex justify-center p-1.5 text-zinc-500 hover:text-rose-400 rounded-lg">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                `;
+
+                row.querySelector('.env-var-key').addEventListener('input', (e) => {
+                    env.vars[idx].key = e.target.value;
+                });
+                row.querySelector('.env-var-val').addEventListener('input', (e) => {
+                    env.vars[idx].value = e.target.value;
+                });
+                row.querySelector('.env-var-del').addEventListener('click', () => {
+                    env.vars.splice(idx, 1);
+                    renderEnvModalRows(env.id);
+                });
+
+                els.envVarsList.appendChild(row);
+            });
+        }
+
+        function openEnvModal() {
+            els.envModalSelect.innerHTML = '';
+            state.environments.forEach(env => {
+                const opt = document.createElement('option');
+                opt.value = env.id;
+                opt.textContent = env.name;
+                if (env.id === state.activeEnvId) opt.selected = true;
+                els.envModalSelect.appendChild(opt);
+            });
+            renderEnvModalRows(state.activeEnvId);
+            els.envModal.classList.remove('hidden');
+        }
+
+        // --- UI Helpers ---
+        function switchResponseTab(tabName) {
+            document.querySelectorAll('.res-tab-btn').forEach(btn => {
+                const active = btn.dataset.resTab === tabName;
+                btn.classList.toggle('border-orange-500', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('border-transparent', !active);
+                btn.classList.toggle('text-zinc-400', !active);
+            });
+
+            if (els.resErrorState.classList.contains('hidden') && els.resEmptyState.classList.contains('hidden')) {
+                els.resBodyView.classList.toggle('hidden', tabName !== 'body');
+                els.resHeadersView.classList.toggle('hidden', tabName !== 'headers');
+            }
+        }
+
+        function updateMethodSelectColor() {
+            const val = els.httpMethod.value;
+            els.httpMethod.className = 'bg-zinc-900 font-mono text-xs sm:text-sm font-bold px-3 py-2.5 focus:outline-none cursor-pointer border-r border-zinc-800 ';
+            if (val === 'GET') els.httpMethod.classList.add('text-emerald-400');
+            else if (val === 'POST') els.httpMethod.classList.add('text-amber-400');
+            else if (val === 'PUT') els.httpMethod.classList.add('text-sky-400');
+            else if (val === 'PATCH') els.httpMethod.classList.add('text-purple-400');
+            else if (val === 'DELETE') els.httpMethod.classList.add('text-rose-400');
+        }
+
+        function updateAuthVisibility() {
+            const type = els.authType.value;
+            els.authBearerFields.classList.toggle('hidden', type !== 'bearer');
+            els.authBasicFields.classList.toggle('hidden', type !== 'basic');
+        }
+
+        function updateBodyVisibility() {
+            const mode = document.querySelector('input[name="body-mode"]:checked').value;
+            els.bodyNoneMsg.classList.toggle('hidden', mode !== 'none');
+            els.bodyEditorWrap.classList.toggle('hidden', mode !== 'json');
+            els.formatJsonBtn.classList.toggle('hidden', mode !== 'json');
+        }
+
+        function validateJsonEditor() {
+            const val = els.requestBodyJson.value.trim();
+            if (!val) {
+                els.jsonSyntaxStatus.textContent = '';
+                return;
+            }
+            try {
+                JSON.parse(resolveVariables(val));
+                els.jsonSyntaxStatus.textContent = '✓ Valid JSON format';
+                els.jsonSyntaxStatus.className = 'text-[11px] text-emerald-400';
+            } catch (e) {
+                els.jsonSyntaxStatus.textContent = '⚠ ' + e.message;
+                els.jsonSyntaxStatus.className = 'text-[11px] text-rose-400';
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `px-4 py-2.5 rounded-xl text-xs font-medium shadow-xl border backdrop-blur transition-all duration-300 ${
+                type === 'error'
+                    ? 'bg-rose-950/90 border-rose-800 text-rose-200'
+                    : 'bg-zinc-900/95 border-zinc-700 text-zinc-100'
+            }`;
+            toast.textContent = message;
+            els.toastContainer.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        // --- Event Bindings ---
+        function bindEvents() {
+            els.mobileSidebarToggle.addEventListener('click', () => {
+                els.sidebar.classList.toggle('hidden');
+                els.sidebar.classList.toggle('flex');
+            });
+
+            // Project Switcher
+            els.projectSelect.addEventListener('change', (e) => {
+                state.activeProjectId = e.target.value;
+                state.expandedProjectIds.add(state.activeProjectId);
+                renderProjectDropdown();
+                renderCollection(els.collectionSearch.value);
+                const proj = getActiveProject();
+                if (proj && proj.endpoints.length > 0) {
+                    loadEndpointIntoBuilder(proj.endpoints[0]);
+                } else {
+                    createNewBlankRequest();
+                }
+            });
+
+            // Create New Project
+            els.newProjectBtn.addEventListener('click', () => {
+                openCustomPrompt('Create New Project', 'e.g., Payment Microservice', (name) => {
+                    const newProj = {
+                        id: 'proj-' + Date.now(),
+                        name,
+                        endpoints: []
+                    };
+                    state.projects.push(newProj);
+                    state.activeProjectId = newProj.id;
+                    state.expandedProjectIds.add(newProj.id);
+                    saveToStorage();
+                    renderProjectDropdown();
+                    renderCollection();
+                    createNewBlankRequest();
+                    showToast(`Project "${name}" created!`);
+                });
+            });
+
+            // Delete Active Project
+            els.deleteProjectBtn.addEventListener('click', () => {
+                if (state.projects.length <= 1) {
+                    showToast('At least one project must remain', 'error');
+                    return;
+                }
+                const removed = getActiveProject();
+                state.projects = state.projects.filter(p => p.id !== state.activeProjectId);
+                state.activeProjectId = state.projects[0].id;
+                saveToStorage();
+                renderProjectDropdown();
+                renderCollection();
+                const nextProj = getActiveProject();
+                if (nextProj.endpoints.length > 0) loadEndpointIntoBuilder(nextProj.endpoints[0]);
+                else createNewBlankRequest();
+                showToast(`Deleted "${removed.name}"`);
+            });
+
+            // Sidebar View Switcher
+            function updateSidebarViewButtons(activeMode) {
+                state.sidebarViewMode = activeMode;
+                const modes = [
+                    { btn: els.viewAllProjectsBtn, mode: 'all-projects' },
+                    { btn: els.viewUnifiedBtn, mode: 'unified' },
+                    { btn: els.viewGroupedBtn, mode: 'grouped' }
+                ];
+                modes.forEach(({ btn, mode }) => {
+                    if (!btn) return;
+                    const active = mode === activeMode;
+                    btn.className = active
+                        ? 'px-2 py-1 rounded bg-zinc-800 text-white font-medium'
+                        : 'px-2 py-1 rounded text-zinc-400 hover:text-zinc-200 font-medium';
+                });
+                renderCollection(els.collectionSearch.value);
+            }
+
+            if (els.viewAllProjectsBtn) {
+                els.viewAllProjectsBtn.addEventListener('click', () => updateSidebarViewButtons('all-projects'));
+            }
+            els.viewUnifiedBtn.addEventListener('click', () => updateSidebarViewButtons('unified'));
+            els.viewGroupedBtn.addEventListener('click', () => updateSidebarViewButtons('grouped'));
+
+            // Search Filter
+            els.collectionSearch.addEventListener('input', (e) => renderCollection(e.target.value));
+
+            // JSON Response Collapse/Expand & Search Events
+            els.resCodeOutput.addEventListener('click', (e) => {
+                const foldBtn = e.target.closest('.json-fold-btn') || e.target.closest('.json-inline-expand');
+                if (!foldBtn) return;
+                const path = foldBtn.dataset.path;
+                if (!path) return;
+                if (state.collapsedPaths.has(path)) {
+                    state.collapsedPaths.delete(path);
+                } else {
+                    state.collapsedPaths.add(path);
+                }
+                renderInteractiveJsonTree();
+            });
+
+            els.resJsonSearch.addEventListener('input', (e) => {
+                state.jsonSearchQuery = e.target.value;
+                if (state.jsonSearchQuery.trim().length > 0 && state.collapsedPaths.size > 0) {
+                    state.collapsedPaths.clear();
+                }
+                renderInteractiveJsonTree();
+            });
+
+            els.jsonCollapseAllBtn.addEventListener('click', () => {
+                if (!state.isJsonResponse) return;
+                const allPaths = collectAllCollapsiblePaths(state.lastParsedJson);
+                state.collapsedPaths = new Set(allPaths);
+                renderInteractiveJsonTree();
+            });
+
+            els.jsonExpandAllBtn.addEventListener('click', () => {
+                if (!state.isJsonResponse) return;
+                state.collapsedPaths.clear();
+                renderInteractiveJsonTree();
+            });
+
+            // Reset Demo Projects
+            els.resetDemoBtn.addEventListener('click', () => {
+                state.projects = JSON.parse(JSON.stringify(DEFAULT_PROJECTS));
+                state.activeProjectId = state.projects[0].id;
+                state.expandedProjectIds = new Set(state.projects.map(p => p.id));
+                saveToStorage();
+                renderProjectDropdown();
+                renderCollection();
+                loadEndpointIntoBuilder(state.projects[0].endpoints[0]);
+                showToast('Demo projects restored');
+            });
+
+            // Export Active Project
+            els.exportProjectBtn.addEventListener('click', () => {
+                const proj = getActiveProject();
+                const blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${proj.name.toLowerCase().replace(/\s+/g, '-')}-apis.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast(`Exported "${proj.name}" JSON`);
+            });
+
+            // Import Project Modal Events
+            els.openImportModalBtn.addEventListener('click', () => {
+                els.importProjectName.value = '';
+                els.importJsonTextarea.value = '';
+                els.importFileInput.value = '';
+                els.importFileLabel.textContent = 'Choose .json file (Postman / Swagger / API Forge)';
+                els.importModal.classList.remove('hidden');
+            });
+            els.importModalClose.addEventListener('click', () => els.importModal.classList.add('hidden'));
+            els.importModalCancel.addEventListener('click', () => els.importModal.classList.add('hidden'));
+
+            els.importFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                els.importFileLabel.textContent = file.name;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    els.importJsonTextarea.value = ev.target.result;
+                };
+                reader.readAsText(file);
+            });
+
+            els.importModalConfirm.addEventListener('click', () => {
+                const rawText = els.importJsonTextarea.value.trim();
+                if (!rawText) {
+                    showToast('Please select a JSON file or paste collection JSON', 'error');
+                    return;
+                }
+                try {
+                    const importedProject = parseImportedProject(rawText, els.importProjectName.value);
+                    state.projects.push(importedProject);
+                    state.activeProjectId = importedProject.id;
+                    state.expandedProjectIds.add(importedProject.id);
+                    saveToStorage();
+                    renderProjectDropdown();
+                    renderCollection();
+                    loadEndpointIntoBuilder(importedProject.endpoints[0]);
+                    els.importModal.classList.add('hidden');
+                    showToast(`Imported "${importedProject.name}" (${importedProject.endpoints.length} APIs)!`);
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            });
+
+            // Environment Switching & Variables Modal
+            els.envSelect.addEventListener('change', (e) => {
+                state.activeEnvId = e.target.value;
+                renderEnvDropdown();
+                validateJsonEditor();
+            });
+
+            els.openEnvModalBtn.addEventListener('click', openEnvModal);
+            els.quickEnvLink.addEventListener('click', openEnvModal);
+            els.envModalClose.addEventListener('click', () => {
+                saveToStorage();
+                renderEnvDropdown();
+                els.envModal.classList.add('hidden');
+            });
+            els.envModalDone.addEventListener('click', () => {
+                saveToStorage();
+                renderEnvDropdown();
+                els.envModal.classList.add('hidden');
+                showToast('Environment variables saved!');
+            });
+
+            els.envModalSelect.addEventListener('change', (e) => {
+                state.activeEnvId = e.target.value;
+                renderEnvModalRows(state.activeEnvId);
+                renderEnvDropdown();
+            });
+
+            els.envAddVarBtn.addEventListener('click', () => {
+                const env = getActiveEnv();
+                env.vars.push({ key: '', value: '' });
+                renderEnvModalRows(env.id);
+            });
+
+            els.envAddNewBtn.addEventListener('click', () => {
+                openCustomPrompt('New Environment Name', 'e.g., Staging Server', (name) => {
+                    const newEnv = {
+                        id: 'env-' + Date.now(),
+                        name,
+                        vars: [
+                            { key: 'baseUrl', value: 'http://localhost:8000/api' },
+                            { key: 'token', value: '' }
+                        ]
+                    };
+                    state.environments.push(newEnv);
+                    state.activeEnvId = newEnv.id;
+                    saveToStorage();
+                    openEnvModal();
+                    renderEnvDropdown();
+                    showToast(`Environment "${name}" created`);
+                });
+            });
+
+            els.envDeleteBtn.addEventListener('click', () => {
+                if (state.environments.length <= 1) {
+                    showToast('At least one environment is required', 'error');
+                    return;
+                }
+                state.environments = state.environments.filter(e => e.id !== state.activeEnvId);
+                state.activeEnvId = state.environments[0].id;
+                saveToStorage();
+                openEnvModal();
+                renderEnvDropdown();
+                showToast('Environment deleted');
+            });
+
+            // New Request Button
+            els.newRequestBtn.addEventListener('click', () => {
+                createNewBlankRequest();
+                showToast('Ready for new request');
+            });
+
+            // Method & URL Events
+            els.httpMethod.addEventListener('change', updateMethodSelectColor);
+            els.requestUrl.addEventListener('input', syncUrlToParams);
+            els.requestUrl.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') sendHttpRequest();
+            });
+
+            // Send Button
+            els.sendBtn.addEventListener('click', sendHttpRequest);
+
+            // Request Tabs
+            document.querySelectorAll('.req-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.dataset.reqTab;
+                    document.querySelectorAll('.req-tab-btn').forEach(b => {
+                        const active = b.dataset.reqTab === target;
+                        b.classList.toggle('border-orange-500', active);
+                        b.classList.toggle('text-white', active);
+                        b.classList.toggle('border-transparent', !active);
+                        b.classList.toggle('text-zinc-400', !active);
+                    });
+                    document.querySelectorAll('.req-tab-panel').forEach(p => {
+                        p.classList.toggle('hidden', p.id !== `tab-${target}`);
+                    });
+                });
+            });
+
+            // Response Tabs
+            document.querySelectorAll('.res-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchResponseTab(btn.dataset.resTab));
+            });
+
+            // Add Params / Headers
+            els.addParamBtn.addEventListener('click', () => addKeyValueRow(els.paramsList, '', '', true, 'param'));
+            els.addHeaderBtn.addEventListener('click', () => addKeyValueRow(els.headersList, '', '', true, 'header'));
+
+            // Auth & Body Toggles
+            els.authType.addEventListener('change', updateAuthVisibility);
+            document.querySelectorAll('input[name="body-mode"]').forEach(radio => {
+                radio.addEventListener('change', updateBodyVisibility);
+            });
+            els.requestBodyJson.addEventListener('input', validateJsonEditor);
+
+            // Beautify JSON
+            els.formatJsonBtn.addEventListener('click', () => {
+                try {
+                    const parsed = JSON.parse(els.requestBodyJson.value);
+                    els.requestBodyJson.value = JSON.stringify(parsed, null, 2);
+                    validateJsonEditor();
+                } catch (e) {
+                    showToast('Cannot format invalid JSON', 'error');
+                }
+            });
+
+            // Copy Response
+            if (els.copyResBtn) {
+                els.copyResBtn.addEventListener('click', () => {
+                    if (!state.lastResponseText) return;
+                    const temp = document.createElement('textarea');
+                    temp.value = state.lastResponseText;
+                    document.body.appendChild(temp);
+                    temp.select();
+                    document.execCommand('copy');
+                    temp.remove();
+                    showToast('Response copied to clipboard');
+                });
+            }
+
+            // Save Endpoint Modal
+            els.saveModalOpenBtn.addEventListener('click', () => {
+                els.saveTargetProject.innerHTML = '';
+                state.projects.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.name;
+                    if (p.id === state.activeProjectId) opt.selected = true;
+                    els.saveTargetProject.appendChild(opt);
+                });
+
+                const activeProj = getActiveProject();
+                const existing = activeProj ? activeProj.endpoints.find(c => c.id === state.activeEndpointId) : null;
+                els.saveEpName.value = existing ? existing.name : '';
+                els.saveEpFolder.value = existing ? (existing.folder || 'General') : 'General';
+                els.saveModal.classList.remove('hidden');
+                els.saveEpName.focus();
+            });
+
+            els.saveModalClose.addEventListener('click', () => els.saveModal.classList.add('hidden'));
+            els.saveModalCancel.addEventListener('click', () => els.saveModal.classList.add('hidden'));
+
+            els.saveModalConfirm.addEventListener('click', () => {
+                const name = els.saveEpName.value.trim() || `${els.httpMethod.value} ${els.requestUrl.value}`;
+                const folder = els.saveEpFolder.value.trim() || 'General';
+                const targetProjectId = els.saveTargetProject.value;
+                const targetProj = state.projects.find(p => p.id === targetProjectId) || getActiveProject();
+
+                const payload = {
+                    id: state.activeEndpointId || 'ep-' + Date.now(),
+                    folder,
+                    name,
+                    method: els.httpMethod.value,
+                    url: els.requestUrl.value.trim(),
+                    params: getKeyValueRows(els.paramsList),
+                    headers: getKeyValueRows(els.headersList),
+                    auth: {
+                        type: els.authType.value,
+                        bearer: els.authBearerToken.value,
+                        user: els.authBasicUser.value,
+                        pass: els.authBasicPass.value
+                    },
+                    bodyMode: document.querySelector('input[name="body-mode"]:checked').value,
+                    body: els.requestBodyJson.value
+                };
+
+                const existingIdx = targetProj.endpoints.findIndex(c => c.id === payload.id);
+                if (existingIdx !== -1) {
+                    targetProj.endpoints[existingIdx] = payload;
+                } else {
+                    targetProj.endpoints.unshift(payload);
+                }
+
+                state.activeProjectId = targetProj.id;
+                state.expandedProjectIds.add(targetProj.id);
+                state.expandedFolderKeys.add(`${targetProj.id}::${folder}`);
+                state.activeEndpointId = payload.id;
+                els.activeEndpointBadge.textContent = `${folder} / ${name}`;
+                els.activeEndpointBadge.classList.remove('hidden');
+
+                saveToStorage();
+                renderProjectDropdown();
+                renderCollection(els.collectionSearch.value);
+                els.saveModal.classList.add('hidden');
+                showToast(`Saved "${name}" to ${targetProj.name}!`);
+            });
+        }
+
+        window.onload = function () {
+            init();
+        };
+    </script>
+</body>
+</html>
